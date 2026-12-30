@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const QUESTIONS: [number, string, string, string, string][] = [
   [1, "Contains Duplicate", "Arrays", "Easy", "https://leetcode.com/problems/contains-duplicate/"],
@@ -55,6 +55,8 @@ const QUESTIONS: [number, string, string, string, string][] = [
   [50, "Sum of Two Integers", "Bit Manipulation", "Medium", "https://leetcode.com/problems/sum-of-two-integers/"],
 ];
 
+type Progress = Record<number, "done" | "revise">;
+const KEY = "prep-progress";
 const TOPICS = [...new Set(QUESTIONS.map((q) => q[2]))];
 const field = { padding: 8, font: "inherit", color: "inherit", background: "transparent", border: "1px solid gray", borderRadius: 6 };
 const cell = { padding: "8px 6px", borderBottom: "1px solid #8884", textAlign: "left" as const };
@@ -63,6 +65,31 @@ export default function SheetPage() {
   const [search, setSearch] = useState("");
   const [topic, setTopic] = useState("");
   const [difficulty, setDifficulty] = useState("");
+
+  const [progress, setProgress] = useState<Progress>({});
+
+  useEffect(() => {
+    try {
+      setProgress(JSON.parse(localStorage.getItem(KEY) || "{}") || {});
+    } catch {
+      // Storage is blocked or damaged: start empty.
+    }
+  }, []);
+
+  function mark(n: number, status?: "done" | "revise") {
+    const next = { ...progress };
+    if (status) next[n] = status;
+    else delete next[n];
+    setProgress(next);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      // Progress then lasts only until the page is closed.
+    }
+  }
+
+  const values = Object.values(progress);
+  const done = values.filter((v) => v === "done").length;
 
   const shown = QUESTIONS.filter(
     ([, title, t, d]) =>
@@ -74,6 +101,7 @@ export default function SheetPage() {
   return (
     <main style={{ maxWidth: 800, margin: "0 auto", padding: 16 }}>
       <h1 style={{ fontSize: 24, marginBottom: 12 }}>DSA Sheet</h1>
+      <p style={{ marginBottom: 12 }}>Done: {done} of {QUESTIONS.length} · To revise: {values.length - done}</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         <input style={field} placeholder="Search title" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select style={field} aria-label="Topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
@@ -91,7 +119,7 @@ export default function SheetPage() {
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            <tr>{["#", "Title", "Topic", "Level"].map((h) => <th key={h} style={cell}>{h}</th>)}</tr>
+            <tr>{["#", "Title", "Topic", "Level", "Progress"].map((h) => <th key={h} style={cell}>{h}</th>)}</tr>
           </thead>
           <tbody>
             {shown.map(([n, title, t, d, url]) => (
@@ -102,6 +130,19 @@ export default function SheetPage() {
                 </td>
                 <td style={cell}>{t}</td>
                 <td style={cell}>{d}</td>
+                <td style={cell}>
+                  {progress[n] ? (
+                    <>
+                      {progress[n] === "done" ? "✓ Done " : "↻ Revise "}
+                      <button style={field} onClick={() => mark(n)}>Undo</button>
+                    </>
+                  ) : (
+                    <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      <button style={field} onClick={() => mark(n, "done")}>Done</button>
+                      <button style={field} onClick={() => mark(n, "revise")}>Revise later</button>
+                    </span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
